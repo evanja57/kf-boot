@@ -56,6 +56,7 @@ from .support import (
 
 
 def test_onboarding_flow_persists_state_transitions_and_bound_resources(contract):
+    assert contract.simulate_get('/bootstrap/config').json['bootstrap']['mailbox_enabled'] is False
     with (
         habbing.openHab(name="flow-ephemeral", temp=True, transferable=False) as (_, ephemeral),
         habbing.openHab(name="flow-account", temp=True) as (_, account),
@@ -119,6 +120,9 @@ def test_onboarding_flow_persists_state_transitions_and_bound_resources(contract
         assert session.state == SESSION_STATE_COMPLETED
         assert account_record.status == ACCOUNT_STATE_ONBOARDED
         assert account_record.onboarded_at
+        assert contract.ctx.store.mailboxes.list(account.pre) == []
+        assert all(operation.kind not in {'mailbox_create', 'mailbox_delete'}
+                   for operation in contract.ctx.store.listBootOperations())
 
 
 def test_session_start_returns_pending_operation_before_downstream_allocation(contract):

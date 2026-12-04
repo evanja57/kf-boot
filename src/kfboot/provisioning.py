@@ -43,6 +43,8 @@ class Provisioner:
         self.cleanup_watcher_boot = watcher_boot
 
     def allocateMailboxDo(self, record, *, mailbox_boot, tymth, tock=0.0):
+        if not self.ctx.config.mbx_boot_url:
+            raise BootError("Mailbox provider is disabled; configure KF_BOOT_MBX_BOOT_URL to retry", status_code=503)
         if record.status != "pending":
             return
         account = self.ctx.store.getAccount(record.account_aid)
@@ -67,6 +69,8 @@ class Provisioner:
         self.ctx.store.mailboxes.save(current)
 
     def deleteMailboxDo(self, record, *, mailbox_boot=None, tymth, tock=0.0):
+        if not self.ctx.config.mbx_boot_url:
+            raise BootError("Mailbox provider is disabled; configure KF_BOOT_MBX_BOOT_URL to retry", status_code=503)
         key = (record.recipient_aid, record.mailbox_id)
         while key in self.mailbox_deletions:
             yield tock
