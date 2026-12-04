@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 from dataclasses import dataclass
 from ipaddress import IPv6Address
 from urllib.parse import urlsplit
@@ -54,6 +55,12 @@ def _normalize_cors_origin(origin: str) -> str:
             # Browsers write mapped IPv4 addresses as two hexadecimal IPv6 groups.
             high, low = divmod(int(address.ipv4_mapped), 65536)
             host = f"[::ffff:{high:x}:{low:x}]"
+    elif re.search(r"(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)\.?$", host):
+        # Browsers expand numeric hosts such as 127.1 to dotted IPv4.
+        try:
+            host = socket.inet_ntoa(socket.inet_aton(host.removesuffix(".")))
+        except OSError as exc:
+            raise ValueError(f"Invalid IPv4 host in CORS origin {origin!r}.") from exc
     port = int(port_text) if port_text is not None else None
     if port is not None and port > 65535:
         raise ValueError("CORS origin port must be at most 65535.")

@@ -371,11 +371,17 @@ def test_cors_preflight_for_signed_onboarding(contract):
 
 def test_browser_origin_allowlist(contract_factory):
     origin = "https://wallet.example"
-    contract = contract_factory(cors_allow_origins="HTTPS://Wallet.Example:443")
+    contract = contract_factory(cors_allow_origins="HTTPS://Wallet.Example:443, http://127.1:4173")
     allowed = contract.simulate_get("/bootstrap/config", headers={"Origin": origin})
     assert allowed.headers["Access-Control-Allow-Origin"] == origin
     assert {"cesr-attachment", "keri-aid"} <= set(allowed.headers["Access-Control-Expose-Headers"].split(", "))
     assert allowed.headers["Vary"] == "Origin"
+    preflight = contract.simulate_options("/onboarding", headers={
+        "Origin": "http://127.0.0.1:4173",
+        "Access-Control-Request-Method": "POST",
+    })
+    assert preflight.headers["Access-Control-Allow-Origin"] == "http://127.0.0.1:4173"
+    assert "POST" in preflight.headers["Access-Control-Allow-Methods"].split(", ")
     for other in ("https://other.example", "https://wallet.example:8443", "http://wallet.example"):
         blocked = contract.simulate_get("/bootstrap/config", headers={"Origin": other})
         assert "Access-Control-Allow-Origin" not in blocked.headers

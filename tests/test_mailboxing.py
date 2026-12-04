@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from keri.app import habbing
@@ -187,9 +188,19 @@ def test_disabled_mailbox_work_retains_ownership_and_recovers_after_reenable(mai
         operation_id = retried['operation']['operation_id']
     else:
         ctx.store.rescheduleBootOperation(operation_id, due_at=datetime.now(UTC).isoformat())
-    process(b)
-    assert ctx.store.getBootOperation(operation_id).state == 'succeeded'
-    assert ctx.store.mailboxes.get(b.recipient.pre).status == ('active' if kind == 'create' else 'deleted')
+    # Stop after the mailbox state is saved but before the operation result is saved.
+    with patch.object(ctx.store, 'succeedBootOperation', side_effect=InterruptedError), pytest.raises(InterruptedError):
+        process(b)
+    status = 'active' if kind == 'create' else 'deleted'
+    assert ctx.store.mailboxes.get(b.recipient.pre).status == status
+    ctx.config = ctx.exchanger.ctx.config = replace(enabled_config, mbx_boot_url='')
+    assert ctx.store.requeueClaimedBootOperations() == 1
+    process(b, failure_max_attempts=1)
+    operation = ctx.store.getBootOperation(operation_id)
+    assert operation.state == 'succeeded'
+    assert operation.result['mailbox']['status'] == status
+    assert b.provider.allocations == [b.recipient.pre]
+    assert b.provider.deletions == ([b.recipient.pre] if kind == 'delete' else [])
 
 
 def test_disabled_provider_keeps_expiry_cleanup_debt_until_reenabled(mailbox_bundle):
