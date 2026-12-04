@@ -348,6 +348,7 @@ def test_config_rejects_nonpositive_session_ttl(tmp_path):
 @pytest.mark.parametrize("origins", [
     "", "null", "https://wallet.example/path", "https://wallet.example:99999",
     "https://user@wallet.example", "*,https://wallet.example",
+    "http://4294967296", "http://0x100000000", "http://127.16777216",
 ])
 def test_config_requires_http_origins(tmp_path, origins):
     with pytest.raises(ValueError):

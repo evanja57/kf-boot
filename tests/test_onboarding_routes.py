@@ -6,6 +6,7 @@ from typing import Any
 
 import falcon
 import pytest
+from falcon import testing
 from keri.app import habbing
 
 from kfboot.basing import (
@@ -1297,13 +1298,15 @@ def test_onboarding_request_quota_blocks_client_ip_for_configured_period(contrac
 
         # A third business request gets rejected.
         rejected = post_cesr(
-            contract,
+            testing.TestClient(contract.app, headers={"Origin": "https://wallet.example"}),
             "/onboarding",
             build_exn(ephemeral, route="/onboarding/cancel", payload={"session_id": session_id}),
             remote_addr=blocked_ip,
         )
         assert rejected.status_code == 429
         assert rejected.json["title"] == "Onboarding request rate limit exceeded"
+        assert rejected.headers["Retry-After"] == "60"
+        assert "retry-after" in rejected.headers["Access-Control-Expose-Headers"].split(", ")
 
         # Try with another IP
         scoped_to_ip = post_cesr(

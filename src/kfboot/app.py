@@ -143,7 +143,7 @@ def create_app(config: Config | None = None, *, temp: bool = False) -> tuple[fal
     )
     app = falcon.App(middleware=BrowserCORSMiddleware(
         allow_origins=config.cors_allow_origins,
-        expose_headers=("cesr-attachment", "keri-aid", "cesr-date", "content-type"),
+        expose_headers=("cesr-attachment", "keri-aid", "cesr-date", "content-type", "retry-after"),
     ))
     # Instantiate store
     store = Store(
